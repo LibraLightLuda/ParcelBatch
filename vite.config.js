@@ -1,4 +1,5 @@
 import {defineConfig} from 'vite'
+import ocrAssets from './ocr-assets.js'
 import react from '@vitejs/plugin-react'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -6,10 +7,10 @@ import { resolve } from 'node:path'
 // Produce a double-clickable file that makes no CDN requests.
 export default defineConfig({
   base: './',
-  plugins: [react(), {
+  plugins: [react(), ocrAssets, {
     name: 'portable-page',
     apply: 'build',
-    closeBundle(){
+    writeBundle(){
       const file = resolve('dist/index.html')
       const load = name => readFileSync(resolve('dist', name), 'utf8')
       const html = readFileSync(file, 'utf8')

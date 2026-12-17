@@ -1,8 +1,9 @@
 import React, {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import { ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, CircleAlert, CircleHelp, ClipboardPaste, Copy, Download, FileSpreadsheet, FileUp, Info, ListChecks, LockKeyhole, MapPin, Package, PenLine, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, CircleAlert, CircleHelp, ClipboardPaste, Copy, Download, FileSpreadsheet, FileUp, Info, ListChecks, LockKeyhole, MapPin, Package, PenLine, Plus, RotateCcw, ScanLine, Search, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react'
 import {readSheet} from 'read-excel-file/browser'
 import {carriers, blank, demo, empty, keyOf, LIMIT, row, phone, parseRows, parseText, review, tidy, csv, branch} from './core'
+import {PhotoInput,StoreSearch} from './Intake.jsx'
 import Delivery from './Delivery'
 import logoXml from './mark.svg?raw'
 import template from './template.xlsx?url'
@@ -60,8 +61,9 @@ function Guide(){
     <h3>1. 명단을 한 번에 추가하세요</h3>
     <p>엑셀 양식에 입력하거나 표의 첫 칸에 여러 행을 붙여넣으세요. XLSX 첫 시트와 CSV, TSV, TXT 파일을 최대 500건까지 읽습니다. 한 줄에 한 명씩 아래처럼 넣어도 됩니다.</p>
     <pre>김하늘 / 010-0000-0001 / CU 연남중앙점{'\n'}이서준 01000000002 GS25 성수역점</pre>
+    <p>사진으로 입력을 누르면 촬영한 명단이나 캡처에서 한 줄씩 정보를 읽어요. 원본과 대조하고 인식된 원문을 수정한 다음 목록에 추가하세요.</p>
     <h3>2. 입력 오류와 중복을 확인하세요</h3>
-    <p>체크한 행의 편의점을 한 번에 변경할 수 있어요. 점포명에는 정확한 지점명을 적으세요. 점포 운영 여부와 수령 가능 여부는 공식 사이트에서 확인해 주세요.</p>
+    <p>체크한 행의 편의점을 한 번에 변경할 수 있어요. 점포명 옆 돋보기를 누르면 실제 점포명이나 주소로 검색해 선택할 수 있어요. 점포 운영 여부와 수령 가능 여부는 공식 사이트에서 확인해 주세요.</p>
     <h3>3. 예약 명단을 활용하세요</h3>
     <p>예약 시작하기를 누르면 명단이 진행 내역으로 이동하고 공식 예약 페이지가 열립니다. 항목을 눌러 복사한 뒤 공식 사이트에서 직접 입력하고 예약하세요. 예약번호를 확인한 후 완료로 표시할 수 있습니다.</p>
     <h3>개인정보 관리</h3>
@@ -101,7 +103,7 @@ function App(){
     setUndo(null);setToast('')
   }
   function update(id,patch){
-    setRows(list=>list.map(r=>r.id===id?{...r,...patch}:r))
+    setRows(list=>list.map(r=>r.id===id?{...r,...('company' in patch||'store' in patch?{storeAddress:''}:{}),...patch}:r))
   }
   function reset(list){setRows(list.length?list:blank(5));pick([])}
   function remove(ids){
@@ -203,6 +205,7 @@ function App(){
         <p>CU와 GS25 반값택배, 받는 분 정보를 한 번에 입력하세요.</p>
         <div className="hero-btns">
           <button className="btn blue" onClick={()=>setModal('paste')}><ClipboardPaste/>여러 건 붙여넣기</button>
+          <button className="btn photo-btn" onClick={()=>setModal('photo')}><ScanLine/>사진으로 입력</button>
           <button className="btn" onClick={()=>file.current.click()} disabled={busy}><FileSpreadsheet/>{busy?'읽는 중…':'엑셀 불러오기'}</button>
           <a href={template} download="택배모아_입력양식.xlsx"><Download/>양식 다운로드</a>
           <input ref={file} aria-label="엑셀 파일" hidden type="file" accept=".xlsx,.csv,.tsv,.txt" onChange={e=>{loadFile(e.target.files[0]);e.target.value=''}}/>
@@ -218,7 +221,7 @@ function App(){
             </div>
           </div>
           {demoMode&&<div className="notice"><Info/>연습용 명단이에요. 새 명단을 불러오면 예시는 사라져요.<button onClick={()=>reset(rows.filter(r=>!r.demo))}>예시 지우기</button></div>}
-          {selected&&<div className="selection"><b>{picked.length}개 선택</b>{BRANDS.map(co=><button key={co} onClick={()=>{setRows(rows.map(r=>picked.includes(r.id)?{...r,company:co}:r));pick([])}}>{co}로 변경</button>)}<button onClick={()=>remove(picked)}><Trash2/>삭제</button><button className="icon" aria-label="선택 해제" onClick={()=>pick([])}><X/></button></div>}
+          {selected&&<div className="selection"><b>{picked.length}개 선택</b>{BRANDS.map(co=><button key={co} onClick={()=>{setRows(rows.map(r=>picked.includes(r.id)?{...r,company:co,storeAddress:''}:r));pick([])}}>{co}로 변경</button>)}<button onClick={()=>remove(picked)}><Trash2/>삭제</button><button className="icon" aria-label="선택 해제" onClick={()=>pick([])}><X/></button></div>}
           <div className="table" role="group" aria-label="받는 분 정보" onPaste={pasteTable}>
             <div className="grid th">
               <input type="checkbox" aria-label="전체 선택" ref={el=>{if(el)el.indeterminate=selected&&picked.length!==rows.length}} checked={picked.length===rows.length} onChange={e=>pick(e.target.checked?rows.map(r=>r.id):[])}/>
@@ -237,7 +240,7 @@ function App(){
                   onKeyDown={e=>{if(e.key==='Enter'){
                     e.preventDefault();if(i===rows.length-1)addLines(1);else document.getElementById('r'+(i+1)).focus()
                   }}}/>
-                {k==='store'&&r.store&&r.company&&<a className="icon lookup" title="공식 점포 찾기 열기" href={carriers[r.company].stores} target="_blank" rel="noreferrer"><Search/></a>}
+                {k==='store'&&<button className="icon lookup" title="점포 검색" aria-label={(i+1)+'행 점포 검색'} onClick={()=>setModal({title:'도착 점포 검색',recipient:r})}><Search/></button>}
               </div>
               return <div id={r.id} key={r.id} className={'row '+(picked.includes(r.id)?'picked':'')}>
                 <div className="grid">
@@ -249,6 +252,7 @@ function App(){
                   {field('store','점포명 입력','도착 점포명')}
                   <button className="icon delete" title="행 삭제" aria-label={(i+1)+'행 삭제'} onClick={()=>remove([r.id])}><Trash2/></button>
                 </div>
+                {r.storeAddress&&<div className="address"><MapPin/>{r.storeAddress}</div>}
                 {hasError&&<div className="problem"><CircleAlert/>{err} {errors.duplicate&&<button onClick={()=>update(r.id,{allowed:keyOf(r)})}>별도 발송으로 허용</button>}
                 {errors.extra&&<><span>{r.extra}</span><button onClick={()=>update(r.id,{extra:''})}>확인했어요</button></>}</div>}
               </div>
@@ -273,6 +277,7 @@ function App(){
               if(!/^[A-Za-z0-9-]{6,30}$/.test(number)||jobs.some(j=>j.number===number))return notify('예약번호가 잘못됐거나 이미 등록됐어요.')
               setJobs(jobs.map(j=>j.id===r.id?{...j,number,state:'done',done:true,detail:'',time:formatTime()}:j))
             }}>예약번호 기록</button><button onClick={()=>confirmAction('공식 내역에서 미접수를 확인했나요?', '이미 접수된 건을 다시 보내면 중복 예약됩니다.','미접수 확인',()=>setJobs(jobs.map(j=>j.id===r.id?{...j,id:crypto.randomUUID(),state:'held',detail:'미접수 직접 확인'}:j)))}>미접수 확인</button></div>}
+            {r.storeAddress&&<div className="address"><MapPin/>{r.storeAddress}</div>}
             <div className="fields">{['name','phone','store'].map((k,i)=><CopyButton key={k} label={['이름','번호','점포명'][i]} value={r[k]} notify={notify}/>)}</div>
           </div>)}
         </section>}
@@ -307,10 +312,10 @@ function App(){
         <button onClick={clearAll}><Trash2/>전체 삭제</button></footer>
     </main>
     {drag&&<div className="drop"><FileUp/>여기에 파일을 놓으세요</div>}
-    {modal&&<Dialog key={modal.title||modal} title={modal.title||{paste:'여러 건 붙여넣기',guide:'사용 가이드',review:demoMode?'예시 명단 미리보기':'예약 정보 확인'}[modal]} close={close}>
-      {modal==='paste'?<Paste add={add} close={close} notify={notify}/>:modal==='guide'?<Guide/>:modal==='review'?<>
+    {modal&&<Dialog key={modal.title||modal} title={modal.title||{photo:'사진으로 입력',paste:'여러 건 붙여넣기',guide:'사용 가이드',review:demoMode?'예시 명단 미리보기':'예약 정보 확인'}[modal]} close={close}>
+      {modal.recipient?<StoreSearch recipient={modal.recipient} select={patch=>{update(modal.recipient.id,patch);close()}}/>:modal==='photo'?<PhotoInput add={add} close={close}/>:modal==='paste'?<Paste add={add} close={close} notify={notify}/>:modal==='guide'?<Guide/>:modal==='review'?<>
         <p>{demoMode?'연습용 명단은 실제 예약에 사용되지 않아요.':'명단을 진행 내역에 저장하고 공식 예약 사이트를 엽니다. 각 항목을 복사해 직접 등록하세요.'}</p>
-        <div className="preview">{ready.map(({r})=><div key={r.id}><Brand co={r.company}/><span>{r.name}</span><span>{phone(r.phone)}</span><span>{r.store}</span></div>)}</div>
+        <div className="preview">{ready.map(({r})=><div key={r.id}><Brand co={r.company}/><span>{r.name}</span><span>{phone(r.phone)}</span><span>{r.store}{r.storeAddress&&<small>{r.storeAddress}</small>}</span></div>)}</div>
         <p className="light">점포 운영 여부는 공식 사이트에서 확인하세요. 예약번호 발급 전에는 예약이 완료되지 않습니다.</p>
         <div className="actions"><button className="btn" onClick={close}>돌아가기</button>
           {demoMode?<button className="btn blue" onClick={()=>{reset(rows.filter(r=>!r.demo));setModal('paste')}}>내 명단 입력하기</button>:<button className="btn blue" onClick={start}>{ready.length}건 예약 진행<ArrowRight/></button>}</div>
